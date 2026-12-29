@@ -1,7 +1,5 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
-
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -24,7 +22,7 @@ class Settings(BaseSettings):
     openrouter_reasoning_effort: str = "low"
     openrouter_vision_model: str = "anthropic/claude-sonnet-5.5"
     image_qc_enabled: bool = True
-    image_qc_max_retries: int = 3
+    image_qc_max_retries: int = 4
     image_qc_max_tokens: int = 1_200
     comfyui_base_url: str = "http://127.0.0.1:8188"
     comfyui_output_dir: Path = Path.home() / "ComfyUI-Shared" / "output"
@@ -36,8 +34,6 @@ class Settings(BaseSettings):
     comfyui_width: int = 1_360
     comfyui_height: int = 768
     comfyui_reference_megapixels: float = 1.0
-    comfyui_character_reference_mode: Literal["strict", "loose"] = "loose"
-    comfyui_character_reference_megapixels: float = 0.5
     comfyui_style_reference_path: Path = (
         Path(__file__).resolve().parent / "assets" / "watercolor_ink_style.png"
     )

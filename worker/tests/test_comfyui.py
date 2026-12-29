@@ -79,9 +79,6 @@ def _openrouter_client(counter: dict) -> httpx.Client:
                                 {
                                     "image_prompt": "Cinematic lighthouse at night, 16:9",
                                     "negative_prompt": "close-up of hands, duplicate lighthouse",
-                                    "requires_character_reference": counter.get(
-                                        "requires_character_reference", True
-                                    ),
                                 }
                             )
                         }
@@ -97,32 +94,24 @@ def _comfyui_client(counter: dict, failure: dict, tmp_path) -> httpx.Client:
     def handler(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/upload/image":
             counter["upload"] = counter.get("upload", 0) + 1
-            if counter.get("art_only"):
-                name = "art-style.png"
-            else:
-                name = "character.png" if counter["upload"] % 2 else "art-style.png"
-            return httpx.Response(200, json={"name": name})
+            return httpx.Response(200, json={"name": "art-style.png"})
         if request.url.path == "/prompt":
             counter["prompt"] = counter.get("prompt", 0) + 1
             if failure.get("enabled"):
                 return httpx.Response(500, text="Test ComfyUI failure")
             workflow = request.content and json.loads(request.content)["prompt"]
             text = workflow["4"]["inputs"]["text"]
-            if counter.get("art_only"):
-                assert "Image 1: only the drawing style" in text
-                assert "Do not copy its subject, composition, people or characters" in text
-                assert "loose character reference" not in text
-            else:
-                assert "reference images according to their distinct roles" in text
-                assert "Image 1: a loose character reference" in text
-                assert "rather than an exact copy" in text
-                assert "Image 2: only the drawing style" in text
+            assert "Image 1: only the drawing style" in text
+            assert "Do not copy its subject, composition, people or characters" in text
+            assert "character reference" not in text
             assert "One main subject" in text
             assert "one static, readable action" in text
             assert "full character design" in text
             assert "rich environmental detail" in text
             assert workflow["5"]["inputs"]["text"] == ""
+            assert workflow["100"]["inputs"]["image"] == "art-style.png"
             assert workflow["101"]["class_type"] == "ImageScaleToTotalPixels"
+            assert workflow["101"]["inputs"]["megapixels"] == 1.0
             assert workflow["103"]["inputs"] == {
                 "conditioning": ["4", 0],
                 "latent": ["102", 0],
@@ -131,28 +120,9 @@ def _comfyui_client(counter: dict, failure: dict, tmp_path) -> httpx.Client:
                 "conditioning": ["5", 0],
                 "latent": ["102", 0],
             }
-            if counter.get("art_only"):
-                assert workflow["100"]["inputs"]["image"] == "art-style.png"
-                assert "110" not in workflow
-                assert workflow["101"]["inputs"]["megapixels"] == 1.0
-                assert workflow["15"]["inputs"]["positive"] == ["103", 0]
-                assert workflow["15"]["inputs"]["negative"] == ["104", 0]
-            else:
-                assert workflow["100"]["inputs"]["image"] == "character.png"
-                assert workflow["110"]["inputs"]["image"] == "art-style.png"
-                assert workflow["101"]["inputs"]["megapixels"] == 0.5
-                assert workflow["111"]["class_type"] == "ImageScaleToTotalPixels"
-                assert workflow["111"]["inputs"]["megapixels"] == 1.0
-                assert workflow["113"]["inputs"] == {
-                    "conditioning": ["103", 0],
-                    "latent": ["112", 0],
-                }
-                assert workflow["114"]["inputs"] == {
-                    "conditioning": ["104", 0],
-                    "latent": ["112", 0],
-                }
-                assert workflow["15"]["inputs"]["positive"] == ["113", 0]
-                assert workflow["15"]["inputs"]["negative"] == ["114", 0]
+            assert "110" not in workflow
+            assert workflow["15"]["inputs"]["positive"] == ["103", 0]
+            assert workflow["15"]["inputs"]["negative"] == ["104", 0]
             assert workflow["15"]["inputs"]["cfg"] == 1.0
             assert workflow["12"]["class_type"] == "Flux2Scheduler"
             assert workflow["16"]["class_type"] == "SamplerCustomAdvanced"
@@ -172,7 +142,9 @@ def _comfyui_client(counter: dict, failure: dict, tmp_path) -> httpx.Client:
                 tmp_path / "comfy-output" / prefix.parent / f"{prefix.name}_00001_.png"
             )
             output_path.parent.mkdir(parents=True, exist_ok=True)
-            color = ("blue", "green", "red")[(counter["prompt"] - 1) % 3]
+            color = ("blue", "green", "red", "yellow", "magenta")[
+                (counter["prompt"] - 1) % 5
+            ]
             Image.new("RGB", (64, 36), color).save(output_path)
             counter["output_path"] = output_path
             counter["subfolder"] = str(prefix.parent)
@@ -222,7 +194,7 @@ def test_generate_shot_image_and_skip_completed(tmp_path) -> None:
     assert second.image_file == first.image_file
     assert counter == {
         "openrouter": 1,
-        "upload": 2,
+        "upload": 1,
         "prompt": 1,
         "steps": [4],
         "noise_seeds": counter["noise_seeds"],
@@ -246,18 +218,16 @@ def test_generate_shot_image_and_skip_completed(tmp_path) -> None:
     assert metadata["generation_model"] == "flux-2-klein-4b-fp8.safetensors"
     assert metadata["vae_model"] == "full_encoder_small_decoder.safetensors"
     assert metadata["reference_megapixels"] == 1.0
-    assert metadata["character_reference_mode"] == "loose"
-    assert metadata["character_reference_megapixels"] == 0.5
-    assert metadata["character_reference_used"] is True
+    assert metadata["character_reference_used"] is False
     assert metadata["composition_profile"] == "single_pass_cinematic_composition_v4"
-    assert metadata["style_pipeline"] == "klein_distilled_selective_reference_v3"
+    assert metadata["style_pipeline"] == "klein_distilled_art_style_only_v4"
     assert metadata["image_prompt_model"] == "anthropic/claude-sonnet-5.5"
-    assert metadata["image_prompt_profile"] == "selective_reference_scene_prompt_v6"
+    assert metadata["image_prompt_profile"] == "art_only_scene_prompt_v7"
 
 
-def test_scene_without_character_uses_only_art_reference(tmp_path) -> None:
+def test_all_scenes_use_only_art_reference(tmp_path) -> None:
     projects, project = _approved_project(tmp_path)
-    counter = {"requires_character_reference": False, "art_only": True}
+    counter = {}
 
     with _openrouter_client(counter) as openrouter, _comfyui_client(
         counter, {}, tmp_path
@@ -306,7 +276,7 @@ def test_changed_image_settings_regenerate_completed_image(tmp_path) -> None:
 
     assert result.status == "COMPLETED"
     assert counter["openrouter"] == 1
-    assert counter["upload"] == 4
+    assert counter["upload"] == 2
     assert counter["prompt"] == 2
     assert counter["steps"] == [4, 2]
     assert counter["sizes"] == [
@@ -481,6 +451,7 @@ def test_image_qc_selects_best_failed_candidate_and_caches_result(tmp_path) -> N
             failed_verdict.model_copy(update={"quality_score": 70}),
             failed_verdict.model_copy(update={"quality_score": 45}),
             failed_verdict.model_copy(update={"quality_score": 60}),
+            failed_verdict.model_copy(update={"quality_score": 50}),
         ]
     )
     settings = _qc_settings(tmp_path)
@@ -497,11 +468,11 @@ def test_image_qc_selects_best_failed_candidate_and_caches_result(tmp_path) -> N
 
     metadata = _shot_metadata(tmp_path, project.project_id)
     assert first.image_file == second.image_file
-    assert counter["prompt"] == 4
-    assert quality.inspect_calls == 4
+    assert counter["prompt"] == 5
+    assert quality.inspect_calls == 5
     assert metadata["quality_control"]["status"] == "REVIEW_REQUIRED"
-    assert metadata["quality_control"]["attempts"] == 4
-    assert metadata["quality_control"]["max_retries"] == 3
+    assert metadata["quality_control"]["attempts"] == 5
+    assert metadata["quality_control"]["max_retries"] == 4
     assert metadata["selected_attempt"] == 2
     image_path = tmp_path / "projects" / project.project_id / metadata["image_file"]
     with Image.open(image_path) as selected_image:

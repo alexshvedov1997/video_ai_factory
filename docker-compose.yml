@@ -32,7 +32,7 @@ services:
       - "127.0.0.1:8000:8000"
     volumes:
       - "./data:/app/data"
-      - "${COMFYUI_HOST_OUTPUT_DIR:-/Users/alex/ComfyUI-Shared/output}:/mnt/comfyui-output"
+      - "${COMFYUI_HOST_OUTPUT_DIR:?Set COMFYUI_HOST_OUTPUT_DIR in .env}:/mnt/comfyui-output"
     healthcheck:
       test:
         - CMD

@@ -25,41 +25,11 @@ from app.services.image_quality_service import (
 from app.services.project_service import InvalidProjectState, ProjectService
 
 
-STYLE_PIPELINE = "klein_distilled_selective_reference_v3"
+STYLE_PIPELINE = "klein_distilled_art_style_only_v4"
 PRODUCTION_STYLE_PROMPT = (
     "hand-drawn storybook comic illustration, expressive watercolor and fine "
     "black ink outlines, subtle textured paper, muted earthy palette with warm "
     "light accents, rich environmental detail, cinematic composition"
-)
-CHARACTER_REFERENCE_PROMPTS = {
-    "strict": {
-        "reference": (
-            "Image 1: the exact character design, face, body proportions and "
-            "clothes; ignore the plain background."
-        ),
-        "rule": (
-            "Preserve the character's exact design, face, body proportions and "
-            "clothes from Image 1."
-        ),
-    },
-    "loose": {
-        "reference": (
-            "Image 1: a loose character reference. Keep the broad identity cues, "
-            "general silhouette and clothing color palette, but create a natural "
-            "new interpretation rather than an exact copy. Face shape, facial "
-            "features, body proportions, pose and clothing details may differ."
-        ),
-        "rule": (
-            "Use Image 1 as inspiration, not a pixel-exact character template. "
-            "Keep the same broad identity across the video while allowing natural "
-            "variation from the supplied reference."
-        ),
-    },
-}
-PRODUCTION_RULES_PROMPT = (
-    "Use Image 2 only for the art medium and rendering technique, not its subject "
-    "or composition. No duplicate people, no readable text, no letters, no numbers, "
-    "no logos, no watermarks."
 )
 
 
@@ -98,7 +68,7 @@ class ComfyUIImageService:
         images_dir.mkdir(parents=True, exist_ok=True)
         metadata_path = images_dir / f"shot_{shot_number:03d}.json"
         metadata = self._read_metadata(metadata_path)
-        reference_sha256 = self._reference_sha256(project)
+        reference_sha256 = self._reference_sha256()
 
         completed = self._completed_result(project, metadata, reference_sha256)
         if completed is not None:
@@ -250,13 +220,7 @@ class ComfyUIImageService:
                 "clip_model": self.settings.comfyui_clip_model,
                 "vae_model": self.settings.comfyui_vae_model,
                 "reference_megapixels": self.settings.comfyui_reference_megapixels,
-                "character_reference_mode": self.settings.comfyui_character_reference_mode,
-                "character_reference_megapixels": (
-                    self.settings.comfyui_character_reference_megapixels
-                ),
-                "character_reference_used": metadata.get(
-                    "requires_character_reference", True
-                ),
+                "character_reference_used": False,
                 "reference_sha256": reference_sha256,
                 "composition_profile": COMPOSITION_PROFILE,
                 "style_pipeline": STYLE_PIPELINE,
@@ -331,27 +295,16 @@ class ComfyUIImageService:
         metadata: dict,
         images_dir: Path,
     ) -> Path:
-        use_character_reference = metadata.get("requires_character_reference", True)
-        reference_images = []
-        if use_character_reference:
-            character_image = self._upload_image(client, self._style_path(project))
-            reference_images.append(
-                {
-                    "name": character_image,
-                    "megapixels": self.settings.comfyui_character_reference_megapixels,
-                }
-            )
         art_style_image = self._upload_image(client, self._art_style_path())
-        reference_images.append(
+        reference_images = [
             {
                 "name": art_style_image,
                 "megapixels": self.settings.comfyui_reference_megapixels,
             }
-        )
+        ]
         workflow = self._build_workflow(
             prompt=metadata["image_prompt"],
             reference_images=reference_images,
-            use_character_reference=use_character_reference,
             images_dir=images_dir,
             project=project,
             shot_number=metadata["shot_number"],
@@ -414,7 +367,6 @@ class ComfyUIImageService:
         self,
         prompt: str,
         reference_images: list[dict],
-        use_character_reference: bool,
         images_dir: Path,
         project: Project,
         shot_number: int,
@@ -431,30 +383,17 @@ class ComfyUIImageService:
             f"script_v{project.approved_script_version:03d}/"
             f"shot_{shot_number:03d}"
         )
-        if use_character_reference:
-            character_prompt = CHARACTER_REFERENCE_PROMPTS[
-                self.settings.comfyui_character_reference_mode
-            ]
-            reference_instructions = (
-                "Use the attached reference images according to their distinct roles:\n"
-                f"{character_prompt['reference']}\n"
-                "Image 2: only the drawing style, fine ink linework, watercolor "
-                "shading and detailed environment technique; do not copy its subject "
-                "or composition."
-            )
-            reference_rules = f"{character_prompt['rule']} {PRODUCTION_RULES_PROMPT}"
-        else:
-            reference_instructions = (
-                "Use the attached reference image only for its artistic technique:\n"
-                "Image 1: only the drawing style, fine ink linework, watercolor "
-                "shading and detailed environment technique. Do not copy its subject, "
-                "composition, people or characters."
-            )
-            reference_rules = (
-                "The reference is style-only and must not determine the scene content "
-                "or introduce its characters. No duplicate people, no readable text, "
-                "no letters, no numbers, no logos, no watermarks."
-            )
+        reference_instructions = (
+            "Use the attached reference image only for its artistic technique:\n"
+            "Image 1: only the drawing style, fine ink linework, watercolor "
+            "shading and detailed environment technique. Do not copy its subject, "
+            "composition, people or characters."
+        )
+        reference_rules = (
+            "The reference is style-only and must not determine the scene content "
+            "or introduce its characters. No duplicate people, no readable text, "
+            "no letters, no numbers, no logos, no watermarks."
+        )
         positive_text = (
             f"{reference_instructions}\n\n"
             f"Composition requirements: {CINEMATIC_COMPOSITION_PROMPT}\n\n"
@@ -574,13 +513,8 @@ class ComfyUIImageService:
             image.verify()
         return destination, width, height
 
-    def _reference_sha256(self, project: Project) -> str:
-        digest = hashlib.sha256()
-        for path in (self._style_path(project), self._art_style_path()):
-            content = path.read_bytes()
-            digest.update(len(content).to_bytes(8, "big"))
-            digest.update(content)
-        return digest.hexdigest()
+    def _reference_sha256(self) -> str:
+        return hashlib.sha256(self._art_style_path().read_bytes()).hexdigest()
 
     def _reference_style_prompt(
         self,
@@ -644,10 +578,6 @@ class ComfyUIImageService:
             or metadata.get("vae_model") != self.settings.comfyui_vae_model
             or metadata.get("reference_megapixels")
             != self.settings.comfyui_reference_megapixels
-            or metadata.get("character_reference_mode")
-            != self.settings.comfyui_character_reference_mode
-            or metadata.get("character_reference_megapixels")
-            != self.settings.comfyui_character_reference_megapixels
             or metadata.get("reference_sha256") != reference_sha256
             or metadata.get("style_asset_id") != project.style_asset_id
             or metadata.get("image_prompt_model")
@@ -656,7 +586,6 @@ class ComfyUIImageService:
             or metadata.get("composition_profile") != COMPOSITION_PROFILE
             or metadata.get("style_pipeline") != STYLE_PIPELINE
             or metadata.get("character_reference_used", True)
-            != metadata.get("requires_character_reference", True)
             or (
                 self.quality is not None
                 and (
@@ -676,19 +605,6 @@ class ComfyUIImageService:
             return None
         return GeneratedImageResult.model_validate(metadata)
 
-    def _style_path(self, project: Project) -> Path:
-        if not project.style_asset_id:
-            raise InvalidProjectState("Style asset is not set.")
-        style_dir = (
-            self.projects.projects_dir.parent
-            / "library"
-            / "styles"
-            / project.style_asset_id
-        )
-        files = sorted(style_dir.glob("original.*"))
-        if not files:
-            raise FileNotFoundError(str(style_dir))
-        return files[0]
 
     def _art_style_path(self) -> Path:
         path = self.settings.comfyui_style_reference_path

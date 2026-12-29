@@ -18,7 +18,8 @@ class ImagePromptResult(BaseModel):
     status: ImageStatus
     image_prompt: str = Field(min_length=1, max_length=2_200)
     negative_prompt: str = Field(default="", max_length=700)
-    requires_character_reference: bool = True
+    # Kept for API compatibility; character references are no longer used.
+    requires_character_reference: bool = False
     created_at: datetime
 
 

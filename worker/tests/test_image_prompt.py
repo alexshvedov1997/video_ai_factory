@@ -127,8 +127,8 @@ def test_generate_image_prompt_saves_metadata(tmp_path) -> None:
     assert metadata["style_asset_id"] == "style_test"
     assert metadata["negative_prompt"] == result.negative_prompt
     assert metadata["requires_character_reference"] is False
-    assert metadata["image_prompt_profile"] == "selective_reference_scene_prompt_v6"
-    assert "inspiration rather than an exact template" in system_prompt
+    assert metadata["image_prompt_profile"] == "art_only_scene_prompt_v7"
+    assert "Do not rely on any uploaded character image" in system_prompt
     assert metadata["image_file"] is None
     assert projects.get(project.project_id).status == ProjectStatus.GENERATING_IMAGES
 

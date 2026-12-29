@@ -18,14 +18,13 @@ CINEMATIC_COMPOSITION_PROMPT = (
     "duplicate people, unnecessary simultaneous actions and legible text."
 )
 COMPOSITION_PROFILE = "single_pass_cinematic_composition_v4"
-IMAGE_PROMPT_PROFILE = "selective_reference_scene_prompt_v6"
+IMAGE_PROMPT_PROFILE = "art_only_scene_prompt_v7"
 
 PROMPT_SYSTEM = """
 You are an image-prompt director. Create one English prompt of 80–140 words for
 a single video frame. Preserve broad character identity cues, clothing colors,
-essential props, location and timeline from the supplied scene context. Treat the
-character reference as inspiration rather than an exact template: natural variation
-in face shape, facial features, body proportions and clothing details is allowed.
+essential props, location and timeline from the supplied scene context using only
+the script. Do not rely on any uploaded character image.
 Describe the visible main subject, one static action, environment, composition,
 scene-essential illumination and meaningful environmental details. The frame must
 be landscape 16:9.
@@ -41,16 +40,12 @@ properties. Do not suppress environmental detail, ink linework or texture.
 Do not introduce extra characters, duplicate people or objects, captions, logos,
 watermarks or legible text. For driving scenes, explicitly require exactly one
 driver, no passengers and only one visible face.
-Set requires_character_reference to true only when the current shot visibly contains
-the main human character represented by the user's uploaded character reference.
-Set it to false for landscapes, objects, empty interiors and shots containing only
-other people. When false, do not describe or introduce the reference character.
 Also create a short scene-specific negative_prompt in English: comma-separated
 defects and unwanted elements, at most 35 words. Include relevant anatomy,
 duplication, geometry, noise, text and watermark exclusions. Keep image_prompt
 below 140 words.
 Return only valid JSON without Markdown:
-{"image_prompt": "...", "negative_prompt": "...", "requires_character_reference": true}.
+{"image_prompt": "...", "negative_prompt": "..."}.
 """.strip()
 
 
@@ -85,9 +80,7 @@ class ImagePromptService:
         if shot is None:
             raise InvalidShot(f"Shot {shot_number} does not exist in the approved script.")
 
-        prompt, negative_prompt, requires_character = self._request_prompt(
-            project, script, shot
-        )
+        prompt, negative_prompt = self._request_prompt(project, script, shot)
         now = datetime.now(timezone.utc)
         result = ImagePromptResult(
             project_id=project.project_id,
@@ -96,7 +89,7 @@ class ImagePromptService:
             status=ImageStatus.PROMPT_READY,
             image_prompt=prompt,
             negative_prompt=negative_prompt,
-            requires_character_reference=requires_character,
+            requires_character_reference=False,
             created_at=now,
         )
         self._save_metadata(result, project, shot)
@@ -110,7 +103,7 @@ class ImagePromptService:
         project: Project,
         script: GeneratedScript,
         shot: ScriptShot,
-    ) -> tuple[str, str, bool]:
+    ) -> tuple[str, str]:
         api_key = (
             self.settings.openrouter_api_key.get_secret_value().strip()
             if self.settings.openrouter_api_key is not None
@@ -147,7 +140,7 @@ class ImagePromptService:
         client: httpx.Client,
         api_key: str,
         user_prompt: str,
-    ) -> tuple[str, str, bool]:
+    ) -> tuple[str, str]:
         try:
             response = client.post(
                 f"{self.settings.openrouter_base_url.rstrip('/')}/chat/completions",
@@ -202,14 +195,11 @@ class ImagePromptService:
             payload = json.loads(self._strip_code_fence(content))
             prompt = payload["image_prompt"].strip()
             negative_prompt = payload["negative_prompt"].strip()
-            requires_character = payload["requires_character_reference"]
-            if not isinstance(requires_character, bool):
-                raise TypeError("requires_character_reference must be a boolean.")
             if not prompt or not negative_prompt:
                 raise ValueError("Image prompt or negative prompt is empty.")
             if len(prompt) > 2_200 or len(negative_prompt) > 700:
                 raise ValueError("Image prompt or negative prompt exceeds its length limit.")
-            return prompt, negative_prompt, requires_character
+            return prompt, negative_prompt
         except (KeyError, TypeError, ValueError, IndexError) as error:
             preview = (
                 content.strip()[:700]
