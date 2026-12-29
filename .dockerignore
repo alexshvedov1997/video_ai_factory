@@ -1,0 +1,17 @@
+.git
+.gitignore
+.env
+.venv
+.idea
+.vscode
+.reference
+.pytest_cache
+**/__pycache__
+**/*.py[cod]
+**/*.egg-info
+.DS_Store
+data
+tmp
+workflow
+n8n-*.png
+README.md

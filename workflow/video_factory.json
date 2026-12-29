@@ -1,0 +1,1262 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {
+          "download": true
+        }
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        80,
+        0
+      ],
+      "id": "7af3e749-61e6-44e4-b1d3-67d9c114a7e3",
+      "name": "Telegram Trigger",
+      "webhookId": "130671ab-3d26-4df8-b02a-9ff3d68c9494",
+      "credentials": {
+        "telegramApi": {
+          "id": "xShH2xMK4bjhTcyl",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "fd4d71dd-5528-4cd1-9508-99315fad18d3",
+              "leftValue": "={{ $json.message.text }}",
+              "rightValue": "/new",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        224,
+        0
+      ],
+      "id": "41880b6c-0913-415f-8d90-39d8192f2a86",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://host.docker.internal:8000/api/v1/projects",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "telegram_chat_id",
+              "value": "={{ $json.message.chat.id }}"
+            },
+            {
+              "name": "telegram_user_id",
+              "value": "={{ $json.message.from.id }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        432,
+        -96
+      ],
+      "id": "44d0f901-f2b6-4e42-accd-1f3164203538",
+      "name": "Create Projects"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.telegram_chat_id }}",
+        "text": "=Введите тему видео.  \nМожно указать только тему или сразу добавить любые пожелания к сюжету.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        592,
+        -96
+      ],
+      "id": "7855a733-b07f-48a1-b55b-9325027b160c",
+      "name": "Ask Topic",
+      "webhookId": "f7063621-dc1c-403a-a4a0-4cc868e20c8c",
+      "credentials": {
+        "telegramApi": {
+          "id": "xShH2xMK4bjhTcyl",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "=http://host.docker.internal:8000/api/v1/projects/telegram/{{ $json.message.chat.id }}/active",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        400,
+        64
+      ],
+      "id": "7755d628-f9c4-43b8-b74e-95125c17adaf",
+      "name": "Get Active Project"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7cfef2ca-10fd-482f-8a90-e2b0e06d2235",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "AWAITING_TOPIC",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        560,
+        64
+      ],
+      "id": "078badde-b65b-47c0-bf37-46a96764aa5f",
+      "name": "Is Awaiting Topic"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=http://host.docker.internal:8000/api/v1/projects/{{ $json.project_id }}/topic",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "topic",
+              "value": "={{ $('Telegram Trigger').first().json.message.text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        736,
+        16
+      ],
+      "id": "fa49816d-dea4-4856-8b86-1f7b104ab68b",
+      "name": "Save Topic"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.telegram_chat_id }}",
+        "text": "Тема сохранена.\n\nВведите желаемую длительность видео.\nНапример: «5 минут» или «10 минут».",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        896,
+        16
+      ],
+      "id": "e5a659ce-1680-42b0-83a8-e8e680eab7d8",
+      "name": "Ask Duration",
+      "webhookId": "8839cc9d-c0de-44f8-91f5-0c2886a5fd03",
+      "credentials": {
+        "telegramApi": {
+          "id": "xShH2xMK4bjhTcyl",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "bb5f1108-c6b9-44fa-b2db-ca25a7d4cfef",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "AWAITING_DURATION",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        720,
+        224
+      ],
+      "id": "2096937e-2a10-456f-81a6-b94ff9ed8eb1",
+      "name": "Is Awainting Duration"
+    },
+    {
+      "parameters": {
+        "method": "PATCH",
+        "url": "=http://host.docker.internal:8000/api/v1/projects/{{ $json.project_id }}/duration",
+        "sendBody": true,
+        "bodyParameters": {
+          "parameters": [
+            {
+              "name": "duration_text",
+              "value": "={{ $('Telegram Trigger').first().json.message.text }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1056,
+        112
+      ],
+      "id": "1553abc5-0558-47f1-a36f-fd1d3224abd4",
+      "name": "Save Duration"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "ac07b180-bf11-4873-be7d-3527e1f21bd5",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "AWAITING_STYLE",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        896,
+        304
+      ],
+      "id": "730168f3-462f-4a2e-bb2c-d982d6ab5e46",
+      "name": "Is Awainting Style"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.telegram_chat_id }}",
+        "text": "Длительность сохранена.\n\nТеперь отправьте одно изображение стиля документом, чтобы Telegram не уменьшил его качество.\n\nОно будет использовано как референс для иллюстраций всех сцен.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1216,
+        112
+      ],
+      "id": "93cda8d7-295f-416c-a0ce-94f484705616",
+      "name": "Ask Style",
+      "webhookId": "f0edfdf7-1911-453f-975d-3ec8c4cd94d8",
+      "credentials": {
+        "telegramApi": {
+          "id": "xShH2xMK4bjhTcyl",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://host.docker.internal:8000/api/v1/projects/{{ $json.project_id }}/assets/style",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1248,
+        288
+      ],
+      "id": "550816cf-99ab-41dd-9064-bf07fcbb2a80",
+      "name": "Save style"
+    },
+    {
+      "parameters": {
+        "jsCode": "const telegramItem = $('Telegram Trigger').first();\n\nreturn $input.all().map((item) => ({\n  json: item.json,\n  binary: telegramItem.binary,\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1088,
+        288
+      ],
+      "id": "9432e8c4-564c-4f19-9272-3594c3bf09da",
+      "name": "Attach Telegram File"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.telegram_chat_id }}",
+        "text": "Изображение стиля сохранено.\n\nТеперь отправьте фоновую музыку одним файлом как audio или document.\n\nПодойдут MP3, WAV, M4A и другие аудиоформаты, поддерживаемые FFmpeg.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1408,
+        288
+      ],
+      "id": "277a5703-ba20-429a-95a0-0f32efae8590",
+      "name": "Ask Music",
+      "webhookId": "61b5eb12-b8d8-413c-8a17-09e3b83f5c7a",
+      "credentials": {
+        "telegramApi": {
+          "id": "xShH2xMK4bjhTcyl",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "131f0277-b1d8-4c29-8a3e-a36e17c376e8",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "AWAITING_MUSIC",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1056,
+        480
+      ],
+      "id": "15b52fe7-75b8-41e7-8e46-436a2f20dd0f",
+      "name": "Is Awaiting Music"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://host.docker.internal:8000/api/v1/projects/{{ $('Get Active Project').first().json.project_id }}/assets/music",
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            {
+              "parameterType": "formBinaryData",
+              "name": "file",
+              "inputDataFieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1456,
+        464
+      ],
+      "id": "1b30e545-32a1-438e-a4ab-2d8c05a0b748",
+      "name": "Save Music"
+    },
+    {
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $('Telegram Trigger').first().json.message.audio.file_id }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1296,
+        464
+      ],
+      "id": "90f25622-0aee-4622-a50d-bc3530a40a0e",
+      "name": "Get Audio",
+      "webhookId": "cc8843ff-d04f-4fe2-8472-333525de317f",
+      "credentials": {
+        "telegramApi": {
+          "id": "xShH2xMK4bjhTcyl",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://host.docker.internal:8000/api/v1/projects/' + $('Save Music').first().json.project_id + '/script/generate' }}",
+        "options": {
+          "timeout": 300000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1856,
+        464
+      ],
+      "id": "ca514a6c-19e0-44bd-a95f-4ef49dab19ce",
+      "name": "Generate Script"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $json.chat_id }}",
+        "text": "={{ $json.text }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2208,
+        464
+      ],
+      "id": "6e211930-53e5-44f0-9620-0ef832e4e514",
+      "name": "Script result",
+      "webhookId": "9beafd05-4663-4432-a1f2-9750216683c9",
+      "credentials": {
+        "telegramApi": {
+          "id": "xShH2xMK4bjhTcyl",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const script = $input.first().json;\nconst chatId = $('Telegram Trigger').first().json.message.chat.id;\n\nconst header = [\n  '🎬 Сценарий готов',\n  `Название: ${script.title}`,\n  `Версия: ${script.script_version}`,\n  `Длительность: ${script.target_duration_seconds} сек.`,\n  `Количество кадров: ${script.shots.length}`,\n  '',\n  `Сюжет: ${script.synopsis}`,\n].join('\\n');\n\nconst shotBlocks = script.shots.map((shot) => {\n  const lines = [\n    `Кадр ${shot.shot_number} — ${shot.duration_seconds} сек.`,\n    `Действие: ${shot.visual_description}`,\n  ];\n\n  if (shot.voiceover) {\n    lines.push(`Закадровый текст: ${shot.voiceover}`);\n  }\n\n  if (shot.dialogue && shot.dialogue.length > 0) {\n    lines.push('Реплики:');\n    for (const line of shot.dialogue) {\n      lines.push(`${line.speaker}: ${line.text}`);\n    }\n  }\n\n  return lines.join('\\n');\n});\n\nconst messages = [];\nlet currentMessage = header;\n\nfor (const block of shotBlocks) {\n  if (`${currentMessage}\\n\\n${block}`.length > 3500) {\n    messages.push(currentMessage);\n    currentMessage = block;\n  } else {\n    currentMessage += `\\n\\n${block}`;\n  }\n}\n\nmessages.push(currentMessage);\n\nreturn messages.map((text) => ({\n  json: {\n    chat_id: chatId,\n    text,\n  },\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2032,
+        464
+      ],
+      "id": "7b4cd215-8add-4231-9e4d-c567f21da897",
+      "name": "Format Script Messages"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "b1b6c9c2-6b32-4f90-8aed-1c921f5fb387",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "AWAITING_SCRIPT_APPROVAL",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1216,
+        640
+      ],
+      "id": "08f1c1a0-bde3-4db2-8d86-de0a1b7136db",
+      "name": "Is Awaiting Script Approval"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "9e526fab-a330-4af9-99d8-473280a80e12",
+              "leftValue": "={{ ['approve', '/approve'].includes(($('Telegram Trigger').first().json.message.text || '').trim().toLowerCase()) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1472,
+        624
+      ],
+      "id": "bf2f035e-d32f-4de2-a8bd-12fd025fe6e5",
+      "name": "Is Script Approved"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://host.docker.internal:8000/api/v1/projects/{{ $json.project_id }}/script/approve",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1904,
+        608
+      ],
+      "id": "98f2d8f8-2203-4ee1-a160-e5156ba6786d",
+      "name": "Approve Script"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "text": "={{ `✅ Сценарий v${$('Approve Script').first().json.approved_script_version} утверждён. Следующий этап — подготовка промптов для кадров.` }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2096,
+        608
+      ],
+      "id": "86737652-b6be-4929-a13f-d5d6208f42ca",
+      "name": "Send Approved",
+      "webhookId": "b0d70c51-71c1-488f-b68d-72245013c305",
+      "credentials": {
+        "telegramApi": {
+          "id": "xShH2xMK4bjhTcyl",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://host.docker.internal:8000/api/v1/projects/{{ $json.project_id }}/script/revise",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ \n  {\n    feedback: $('Telegram Trigger').first().json.message.text || ''\n  }\n}}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1616,
+        816
+      ],
+      "id": "9caffe39-b11d-442a-8ea4-9c8a4fc97dc0",
+      "name": "Revise Script"
+    },
+    {
+      "parameters": {
+        "url": "=http://host.docker.internal:8000/api/v1/projects/{{ $json.project_id }}/script/approved",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2112,
+        784
+      ],
+      "id": "08a231fb-9cce-40f5-b915-cb12a3dfafba",
+      "name": "Get Approved Script"
+    },
+    {
+      "parameters": {
+        "fieldToSplitOut": "shots",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitOut",
+      "typeVersion": 1.1,
+      "position": [
+        2336,
+        784
+      ],
+      "id": "bb7b3c08-cd85-4958-9552-2eaf28a69294",
+      "name": "Split Shots"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        2560,
+        784
+      ],
+      "id": "67a1dc7b-e2b1-4ca2-9292-bdf3dc0c6b20",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=http://host.docker.internal:8000/api/v1/projects/{{ $('Get Approved Script').first().json.project_id }}/shots/{{ $json.shot_number }}/image",
+        "options": {
+          "timeout": 18000000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2784,
+        800
+      ],
+      "id": "ffa4fc85-1292-42b4-9f1e-64b393d18e62",
+      "name": "Generate Shot Image"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "8327d4f6-cf78-4c73-8723-4190aa6579a6",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "COMPLETED",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        2960,
+        800
+      ],
+      "id": "12ed40a5-0e96-493a-a936-d84dd89a27fa",
+      "name": "Image QC — placeholder"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://host.docker.internal:8000/api/v1/projects/' + $json.project_id + '/render' }}",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "file"
+            }
+          },
+          "timeout": 4600000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        2704,
+        512
+      ],
+      "id": "f1c51cf0-cb1d-49a8-a1eb-b9fa2a8d1c8b",
+      "name": "Ready video",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "sendVideo",
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "binaryData": true,
+        "additionalFields": {
+          "caption": "Твоё видео готово!"
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        2848,
+        512
+      ],
+      "id": "b7cf0921-f89e-41c8-8b12-adc274f0cf07",
+      "name": "Send a video",
+      "webhookId": "99b3cebc-e4d0-47e7-809a-cd20620ea369",
+      "credentials": {
+        "telegramApi": {
+          "id": "xShH2xMK4bjhTcyl",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ 'http://host.docker.internal:8000/api/v1/projects/' + $('Get Active Project').first().json.project_id + '/youtube-metadata' }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        3008,
+        512
+      ],
+      "id": "e4528aaa-9431-475b-885f-19b5d83b4c06",
+      "name": "Generate YouTube Metadata",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "text": "=🎬 Название: {{ $json.title }}  \n📝 Описание: {{ $json.description }}  \n🏷 Теги: {{ $json.tags.join(', ') }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        3232,
+        512
+      ],
+      "id": "aae72c70-763c-4220-a375-534b2496b86b",
+      "name": "Send a text message",
+      "webhookId": "c69d1da8-51fa-49f0-a384-d21fd94964d3",
+      "executeOnce": true,
+      "credentials": {
+        "telegramApi": {
+          "id": "xShH2xMK4bjhTcyl",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').first().json.message.chat.id }}",
+        "text": "⏳ Сценарий готовится.  \nСобираю сюжет, кадры и реплики. Когда сценарий будет готов, отправлю его сюда на проверку.",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1648,
+        464
+      ],
+      "id": "9e49fc10-0440-4ca1-8d66-c4d2f3bf581e",
+      "name": "Send script text",
+      "webhookId": "d5328650-2472-4669-9b90-9a56ad077011",
+      "executeOnce": true,
+      "credentials": {
+        "telegramApi": {
+          "id": "xShH2xMK4bjhTcyl",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Create Projects",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Get Active Project",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create Projects": {
+      "main": [
+        [
+          {
+            "node": "Ask Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Topic": {
+      "main": [
+        []
+      ]
+    },
+    "Get Active Project": {
+      "main": [
+        [
+          {
+            "node": "Is Awaiting Topic",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Awaiting Topic": {
+      "main": [
+        [
+          {
+            "node": "Save Topic",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Awainting Duration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Topic": {
+      "main": [
+        [
+          {
+            "node": "Ask Duration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Awainting Duration": {
+      "main": [
+        [
+          {
+            "node": "Save Duration",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Awainting Style",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Duration": {
+      "main": [
+        [
+          {
+            "node": "Save Duration",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Duration": {
+      "main": [
+        [
+          {
+            "node": "Ask Style",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ask Style": {
+      "main": [
+        []
+      ]
+    },
+    "Is Awainting Style": {
+      "main": [
+        [
+          {
+            "node": "Attach Telegram File",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Awaiting Music",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Attach Telegram File": {
+      "main": [
+        [
+          {
+            "node": "Save style",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save style": {
+      "main": [
+        [
+          {
+            "node": "Ask Music",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Awaiting Music": {
+      "main": [
+        [
+          {
+            "node": "Get Audio",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Is Awaiting Script Approval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Audio": {
+      "main": [
+        [
+          {
+            "node": "Save Music",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save Music": {
+      "main": [
+        [
+          {
+            "node": "Send script text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Script": {
+      "main": [
+        [
+          {
+            "node": "Format Script Messages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Script Messages": {
+      "main": [
+        [
+          {
+            "node": "Script result",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Awaiting Script Approval": {
+      "main": [
+        [
+          {
+            "node": "Is Script Approved",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is Script Approved": {
+      "main": [
+        [
+          {
+            "node": "Approve Script",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Revise Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Approve Script": {
+      "main": [
+        [
+          {
+            "node": "Send Approved",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Approved Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Revise Script": {
+      "main": [
+        []
+      ]
+    },
+    "Get Approved Script": {
+      "main": [
+        [
+          {
+            "node": "Split Shots",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Split Shots": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [
+          {
+            "node": "Ready video",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Generate Shot Image",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate Shot Image": {
+      "main": [
+        [
+          {
+            "node": "Image QC — placeholder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image QC — placeholder": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ready video": {
+      "main": [
+        [
+          {
+            "node": "Send a video",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a video": {
+      "main": [
+        [
+          {
+            "node": "Generate YouTube Metadata",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Generate YouTube Metadata": {
+      "main": [
+        [
+          {
+            "node": "Send a text message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send script text": {
+      "main": [
+        [
+          {
+            "node": "Generate Script",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "a2b219aa-76b6-4678-b481-de7b17795a81",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "e5bda98cef6272df2898e3652d33398f8d42984ca81c5e7f3f36d7d9bdc14e7d"
+  },
+  "nodeGroups": [],
+  "id": "vWbmlUcMiUfY8loE",
+  "tags": []
+}
