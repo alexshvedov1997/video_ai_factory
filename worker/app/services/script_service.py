@@ -27,7 +27,7 @@ SYSTEM_PROMPT = """
   "shots": [
     {
       "shot_number": 1,
-      "duration_seconds": 10,
+      "duration_seconds": 15,
       "visual_description": "Кратко и точно: что видно и происходит в кадре",
       "voiceover": "Закадровый текст или пустая строка",
       "dialogue": [{"speaker": "Персонаж", "text": "Реплика"}]
@@ -35,7 +35,7 @@ SYSTEM_PROMPT = """
   ]
 }
 Если реплик нет, dialogue должен быть пустым массивом. Номера кадров начинаются
-с 1 и идут последовательно. Для каждого кадра напиши ровно 2 полных, естественно
+с 1 и идут последовательно. Для каждого кадра напиши ровно 3 полных, естественно
 звучащих предложения в сумме между voiceover и dialogue. Это должен быть связный
 и компактный текст для озвучки, а не набор раздробленных реплик.
 Запрошенная общая длительность является ориентиром: фактическая длительность
@@ -181,12 +181,12 @@ class ScriptService:
         target_duration = project.target_duration_seconds
         if target_duration is None:
             raise InvalidProjectState("Target duration is not set.")
-        shot_count = max(1, min(60, round(target_duration / 10)))
+        shot_count = max(1, min(60, round(target_duration / 15)))
         prompt_parts = [
             f"Тема: {json.dumps(project.topic, ensure_ascii=False)}",
             f"Исходная длительность от пользователя: {project.duration_text or 'не указана'}",
             f"Желаемая длительность видео: примерно {target_duration} секунд.",
-            f"Ориентир для каждого кадра: около 10 секунд; количество кадров: {shot_count}.",
+            f"Ориентир для каждого кадра: около 15 секунд; количество кадров: {shot_count}.",
             "Фактическая длительность определяется озвучкой и может отличаться "
             "от желаемой; не сокращай текст кадров ради точного попадания.",
         ]

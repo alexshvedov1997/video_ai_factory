@@ -113,10 +113,11 @@ def test_generate_script_saves_version(tmp_path) -> None:
     assert captured["payload"]["reasoning"] == {"effort": "low", "exclude": True}
     user_prompt = captured["payload"]["messages"][1]["content"]
     assert "Желаемая длительность видео: примерно 30 секунд" in user_prompt
-    assert "количество кадров: 3" in user_prompt
+    assert "Ориентир для каждого кадра: около 15 секунд" in user_prompt
+    assert "количество кадров: 2" in user_prompt
     system_prompt = captured["payload"]["messages"][0]["content"]
-    assert "ровно 2 полных" in system_prompt
-    assert "ровно 3 полных" not in system_prompt
+    assert "ровно 3 полных" in system_prompt
+    assert "ровно 2 полных" not in system_prompt
     assert (
         tmp_path
         / "projects"
